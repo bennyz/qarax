@@ -1280,7 +1280,7 @@ async fn fail_image_pull(db_pool: &sqlx::PgPool, vm_id: Uuid, job_id: Uuid, msg:
 /// image it makes to), and the VM records the ref the host pinned the image
 /// to, which it boots from then on. When `persistent_upper_pool_id` is set,
 /// also creates and formats a persistent ext4 raw disk on that pool and
-/// attaches it as `image-upper`.
+/// attaches it as `image_upper`.
 #[allow(clippy::too_many_arguments)]
 async fn run_erofs_import(
     node_client: &NodeClient,

@@ -287,13 +287,15 @@ async def test_hosts_share_the_erofs_images_they_build(
         assert sums == [pushed.removeprefix("sha256:")] * 2, (pushed, sums)
 
 
-def _mapped_images(container, vm_id, digest):
-    """The image files and ublk devices the processes of VM vm_id map, on
-    the node in container."""
+def _images_in_use(container, vm_id, digest):
+    """The image files and ublk devices the processes of VM vm_id map (a
+    pmem device) or hold open (a disk), on the node in container."""
+    image = f"-e '/[^ ]*ublkb[0-9]*$' -e '/[^ ]*sha256-{digest}[.]erofs$'"
     script = (
         f"for p in $(pgrep -f {vm_id}); do "
-        f"grep -h -o -e '/[^ ]*ublkb[0-9]*$' -e '/[^ ]*sha256-{digest}[.]erofs$' "
-        "/proc/$p/maps; done | sort -u"
+        f"grep -h -o {image} /proc/$p/maps; "
+        f"for fd in /proc/$p/fd/*; do readlink $fd; done | grep -o {image}; "
+        "done | sort -u"
     )
     return docker("exec", container, "sh", "-c", script, check=False).stdout.split()
 
@@ -415,9 +417,9 @@ async def test_a_host_boots_an_image_from_the_registry_before_it_has_it(
     """A host that gets an image from the image registry serves it over a
     ublk device while it downloads, and the image ends up whole in its file,
     as pushed. The registry is made slow, so the download outlasts the VM's
-    start: Cloud Hypervisor boots from the device, Firecracker (which can't
-    map a device) once the file is whole. The VM runs on across the switch,
-    and the device goes once no VM maps it."""
+    start, and the VM boots from the device: Cloud Hypervisor maps it,
+    Firecracker (which can't map a device) opens it as a disk. The VM runs
+    on once the file is whole, and the device goes once no VM uses it."""
     image_ref = _push_image_copy(bootable_oci_image_ref)
     tag = f"e2e-erofs-lazy-{uuid.uuid4().hex[:8]}"
     async with _vms(client) as vm_ids:
@@ -440,11 +442,8 @@ async def test_a_host_boots_an_image_from_the_registry_before_it_has_it(
             assert _served_lazily(node, digest), f"{node} didn't serve {digest} lazily"
             await _boot(client, lazy["id"])
 
-        mapped = _mapped_images(node, lazy["id"], digest)
-        if hypervisor == "cloud_hv":
-            assert len(mapped) == 1 and "ublkb" in mapped[0], mapped
-        else:
-            assert mapped == [image], mapped
+        in_use = _images_in_use(node, lazy["id"], digest)
+        assert len(in_use) == 1 and "ublkb" in in_use[0], in_use
 
         def whole():
             found = docker(
@@ -693,8 +692,10 @@ async def test_erofs_ephemeral_disk_upper_and_virtio_blk_transport(
     client, bootable_oci_image_ref, hypervisor
 ):
     """An EROFS VM with image_transport=virtio_blk and image_upper_size_bytes
-    boots its read-only EROFS root from /dev/vda and writes to a node-local
-    ephemeral ext4 upper disk without consuming guest RAM tmpfs."""
+    writes to a node-local ephemeral ext4 upper disk, /dev/vda, without
+    consuming guest RAM tmpfs, and boots its read-only EROFS root from the
+    disk after it, /dev/vdb: the image comes last, so that the other disks
+    keep their names whichever way the image is attached."""
     test_id = str(uuid.uuid4())[:8]
     async with _vms(client) as vm_ids:
         vm = await _create_erofs_vm(
@@ -711,9 +712,9 @@ async def test_erofs_ephemeral_disk_upper_and_virtio_blk_transport(
         cmdline = await exec_when_ready(client, vm["id"], "cat /proc/cmdline")
         assert cmdline["exit_code"] == 0, cmdline["output"]["text"]
         params = cmdline["output"]["text"].split()
-        assert "root=/dev/vda" in params, cmdline["output"]["text"]
+        assert "root=/dev/vdb" in params, cmdline["output"]["text"]
         assert "rootfstype=erofs" in params, cmdline["output"]["text"]
-        assert "qarax.upper=/dev/vdb" in params, cmdline["output"]["text"]
+        assert "qarax.upper=/dev/vda" in params, cmdline["output"]["text"]
 
         written = await exec_when_ready(
             client, vm["id"], "echo disk-upper > /etc/e2e-vblk && cat /etc/e2e-vblk"
