@@ -331,8 +331,8 @@ which the request's overrides; it defaults to `overlaybd`.)
   - **Persistent disk upper (`persistent_upper_pool_id`, optionally sized with
     `image_upper_size_bytes`, default 64 GiB sparse)**: the control plane provisions a
     managed `Disk` storage object on the specified Local or NFS pool, formats it as ext4
-    in userspace (`mke2fs`), and attaches it as `image-upper`. Writes survive VM stops
-    and restarts, can be live-resized (`PUT /v1/vms/{vm_id}/disks/image-upper/resize`),
+    in userspace (`mke2fs`), and attaches it as `image_upper`. Writes survive VM stops
+    and restarts, can be live-resized (`PUT /v1/vms/{vm_id}/disks/image_upper/resize`),
     fork via reflink copies, and support HA failover and live migration when placed on a
     shared NFS pool.
 - **Live migration**: Cloud Hypervisor EROFS VMs with a `tmpfs` upper or a persistent
@@ -347,7 +347,7 @@ which the request's overrides; it defaults to `overlaybd`.)
   `qarax-init`, and guest entrypoint/cmd completely in userspace using `dump.erofs`
   (no host kernel filesystem mount).
 - **Commit (`POST /v1/vms/{vm_id}/commit`)**: stopped EROFS VMs (with or without a
-  persistent `image-upper` disk) can be flattened into a standalone raw ext4 disk. The
+  persistent `image_upper` disk) can be flattened into a standalone raw ext4 disk. The
   node replays any dirty upper ext4 journal (`e2fsck -E journal_only -p`), mounts the
   EROFS image and optional upper disk read-only, stacks them under a private
   `/.qarax-init` + `/.qarax-config.json` layer via a read-only kernel `overlay` mount

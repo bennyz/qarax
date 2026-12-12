@@ -31,8 +31,9 @@ pub const IMAGE_DISK_ID: &str = "image";
 
 /// The id of the writable ext4 disk attached as the overlayfs upper layer
 /// (either a control-plane managed persistent disk or a node-local ephemeral
-/// disk).
-pub const IMAGE_UPPER_DISK_ID: &str = "image-upper";
+/// disk). Firecracker takes only letters, digits and underscores in a drive
+/// id.
+pub const IMAGE_UPPER_DISK_ID: &str = "image_upper";
 
 /// Capabilities of the hypervisor with respect to EROFS `virtio-pmem` backing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -800,7 +801,7 @@ mod tests {
         .unwrap()
         .unwrap();
 
-        // In BOTH transports, data0 is index 0 (/dev/vda) and image-upper is index 1 (/dev/vdb).
+        // In BOTH transports, data0 is index 0 (/dev/vda) and image_upper is index 1 (/dev/vdb).
         assert_eq!(pmem_cfg.disks[0].id, "data0");
         assert_eq!(pmem_cfg.disks[1].id, IMAGE_UPPER_DISK_ID);
         assert_eq!(blk_cfg.disks[0].id, "data0");

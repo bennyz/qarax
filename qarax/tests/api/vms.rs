@@ -2226,7 +2226,7 @@ async fn test_erofs_persistent_upper_ephemeral_upper_and_transport() {
         1
     );
 
-    // Starting passes upper_disk_id="image-upper", transport=VirtioBlk, and the disk itself.
+    // Starting passes upper_disk_id="image_upper", transport=VirtioBlk, and the disk itself.
     let res = client
         .post(format!("{}/vms/{persistent_vm_id}/start", app.address))
         .send()
@@ -2241,10 +2241,10 @@ async fn test_erofs_persistent_upper_ephemeral_upper_and_transport() {
     let img = created_vms[0].image.as_ref().unwrap();
     assert_eq!(img.image_ref, EROFS_PINNED_REF);
     assert_eq!(img.transport, ProtoTransport::VirtioBlk as i32);
-    assert_eq!(img.upper_disk_id.as_deref(), Some("image-upper"));
+    assert_eq!(img.upper_disk_id.as_deref(), Some("image_upper"));
     assert_eq!(img.ephemeral_upper_size_bytes, None);
     assert_eq!(created_vms[0].disks.len(), 1);
-    assert_eq!(created_vms[0].disks[0].id, "image-upper");
+    assert_eq!(created_vms[0].disks[0].id, "image_upper");
 
     // 2. Node-local ephemeral disk upper (image_upper_size_bytes without persistent_upper_pool_id).
     let res = client
@@ -2491,4 +2491,12 @@ async fn test_erofs_preflight_and_commit() {
     let items = disks_after.as_array().unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["logical_name"], "rootfs");
+
+    // The upper disk's files went with the commit: nothing of it is left for
+    // the cleanup worker, which would keep its pool from being deleted.
+    let pending: i64 = sqlx::query_scalar("SELECT count(*) FROM storage_cleanup")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(pending, 0);
 }

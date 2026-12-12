@@ -1280,7 +1280,7 @@ async fn fail_image_pull(db_pool: &sqlx::PgPool, vm_id: Uuid, job_id: Uuid, msg:
 /// image it makes to), and the VM records the ref the host pinned the image
 /// to, which it boots from then on. When `persistent_upper_pool_id` is set,
 /// also creates and formats a persistent ext4 raw disk on that pool and
-/// attaches it as `image-upper`.
+/// attaches it as `image_upper`.
 #[allow(clippy::too_many_arguments)]
 async fn run_erofs_import(
     node_client: &NodeClient,
@@ -5220,15 +5220,16 @@ async fn run_vm_commit_copy_and_swap(
             storage_tx.commit().await?;
 
             // Step 4: Clean up old persistent upper storage object (non-fatal)
-            if let Some(upper_id) = erofs.upper_storage_object_id
-                && let Err(e) = storage_objects::delete(db_pool, upper_id).await
-            {
-                warn!(
-                    vm_id = %vm_id,
-                    storage_object_id = %upper_id,
-                    error = %e,
-                    "Failed to delete old EROFS upper storage object"
-                );
+            if let Some(upper_id) = erofs.upper_storage_object_id {
+                match storage_objects::delete(db_pool, upper_id).await {
+                    Ok(()) => crate::storage_cleanup::process_now(db_pool, &[upper_id]).await,
+                    Err(e) => warn!(
+                        vm_id = %vm_id,
+                        storage_object_id = %upper_id,
+                        error = %e,
+                        "Failed to delete old EROFS upper storage object"
+                    ),
+                }
             }
         }
     }

@@ -28,8 +28,9 @@ pub const DISK_RATE_LIMITER_CONFIG_KEY: &str = "disk_rate_limiter";
 pub const IMAGE_UPPER_SIZE_BYTES_CONFIG_KEY: &str = "image_upper_size_bytes";
 pub const IMAGE_TRANSPORT_CONFIG_KEY: &str = "image_transport";
 
-/// Logical name of the persistent ext4 upper disk attached to an EROFS VM.
-pub const EROFS_UPPER_DISK_LOGICAL_NAME: &str = "image-upper";
+/// Logical name of the persistent ext4 upper disk attached to an EROFS VM,
+/// which the node uses as the disk's id (`IMAGE_UPPER_DISK_ID` there).
+pub const EROFS_UPPER_DISK_LOGICAL_NAME: &str = "image_upper";
 /// Default virtual size for a persistent EROFS ext4 upper disk (64 GiB sparse).
 pub const DEFAULT_EROFS_UPPER_SIZE_BYTES: i64 = 64 * 1024 * 1024 * 1024;
 /// Minimum size for an ext4 upper disk (16 MiB so mke2fs can create a journal).
