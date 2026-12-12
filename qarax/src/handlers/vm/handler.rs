@@ -5220,15 +5220,16 @@ async fn run_vm_commit_copy_and_swap(
             storage_tx.commit().await?;
 
             // Step 4: Clean up old persistent upper storage object (non-fatal)
-            if let Some(upper_id) = erofs.upper_storage_object_id
-                && let Err(e) = storage_objects::delete(db_pool, upper_id).await
-            {
-                warn!(
-                    vm_id = %vm_id,
-                    storage_object_id = %upper_id,
-                    error = %e,
-                    "Failed to delete old EROFS upper storage object"
-                );
+            if let Some(upper_id) = erofs.upper_storage_object_id {
+                match storage_objects::delete(db_pool, upper_id).await {
+                    Ok(()) => crate::storage_cleanup::process_now(db_pool, &[upper_id]).await,
+                    Err(e) => warn!(
+                        vm_id = %vm_id,
+                        storage_object_id = %upper_id,
+                        error = %e,
+                        "Failed to delete old EROFS upper storage object"
+                    ),
+                }
             }
         }
     }

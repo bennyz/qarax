@@ -2491,4 +2491,12 @@ async fn test_erofs_preflight_and_commit() {
     let items = disks_after.as_array().unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["logical_name"], "rootfs");
+
+    // The upper disk's files went with the commit: nothing of it is left for
+    // the cleanup worker, which would keep its pool from being deleted.
+    let pending: i64 = sqlx::query_scalar("SELECT count(*) FROM storage_cleanup")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(pending, 0);
 }
